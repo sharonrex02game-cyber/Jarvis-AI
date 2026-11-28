@@ -1,4 +1,3 @@
-@'
 # Virtual environment
 venv/
 
@@ -14,4 +13,3 @@ models/
 data/
 logs/
 *.log
-'@ | Set-Content -Path .gitignore -Encoding ascii
