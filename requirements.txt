@@ -1,0 +1,4 @@
+@'
+# Project Jarvis dependencies
+# Packages are added phase by phase, each one pinned after it is tested.
+'@ | Set-Content -Path requirements.txt -Encoding ascii

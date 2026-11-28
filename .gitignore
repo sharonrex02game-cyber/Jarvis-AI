@@ -1,0 +1,17 @@
+@'
+# Virtual environment
+venv/
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+
+# Local data, models and logs (never commit)
+models/
+data/
+logs/
+*.log
+'@ | Set-Content -Path .gitignore -Encoding ascii
