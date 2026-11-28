@@ -2,21 +2,19 @@
 
 ## Current phase
 
-Phase 0 - Planning and environment (in progress)
+Phase 1 - Core foundation (not started)
 
 ## Completed
 
-- Python 3.12.8 confirmed
-- Git confirmed
-- Clean project folder and virtual environment created
-- Git repository and .gitignore created
-- Folder structure created
-- requirements.txt, .env.example and .env created
-- Documentation files created
+- Phase 0 - Planning and environment
+  - Python 3.12.8 and Git confirmed
+  - Clean project folder, virtual environment and Git repository
+  - Folder structure, .env.example, requirements.txt
+  - Documentation files; reproducible install tested; first commit made
 
 ## Current tasks
 
-- Verify the setup is reproducible and make the first commit
+- Plan Phase 1: lifecycle, configuration, logging, error handling, module loading, basic CLI
 
 ## Known problems
 
@@ -24,4 +22,4 @@ Phase 0 - Planning and environment (in progress)
 
 ## Next steps
 
-- Phase 1: core foundation (lifecycle, configuration, logging, CLI)
+- Phase 1 design proposal, then implementation one module at a time
