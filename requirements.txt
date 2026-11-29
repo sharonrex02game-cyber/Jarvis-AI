@@ -1,3 +1,3 @@
 # Project Jarvis dependencies
 # Packages are added phase by phase, each one pinned after it is tested.
-python-dotenv==1.2.4
+python-dotenv==1.2.4httpx==0.29.0

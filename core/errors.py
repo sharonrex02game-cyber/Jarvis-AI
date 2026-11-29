@@ -35,3 +35,29 @@ class ModuleError(JarvisError):
     """A module failed to load, start, run or stop."""
 
     code = "module_error"
+
+
+
+class ProviderError(JarvisError):
+    """An AI provider request failed."""
+
+    code = "provider_error"
+
+
+
+class ProviderAuthError(ProviderError):
+    """The provider rejected the API key (HTTP 401 or 403)."""
+
+    code = "provider_auth_error"
+
+
+class ProviderRateLimitError(ProviderError):
+    """The provider is rate limiting requests (HTTP 429)."""
+
+    code = "provider_rate_limited"
+
+
+class ProviderConnectionError(ProviderError):
+    """The provider could not be reached (network failure or timeout)."""
+
+    code = "provider_connection_error"
