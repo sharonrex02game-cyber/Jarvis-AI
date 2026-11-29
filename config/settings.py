@@ -1,0 +1,71 @@
+"""Application settings for Jarvis.
+
+Values come from the .env file, and real environment variables override
+them. The API key is never shown in repr() output, so it cannot leak into
+logs by accident.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import dotenv_values
+
+from core.errors import ConfigurationError
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+_ENV_PREFIXES = ("JARVIS_", "OPENROUTER_")
+
+
+@dataclass(frozen=True)
+class Settings:
+    project_root: Path
+    logs_dir: Path
+    data_dir: Path
+    env_file_found: bool = False
+    log_level: str = "INFO"
+    openrouter_model: str = ""
+    openrouter_api_key: str = field(default="", repr=False)
+
+    @property
+    def has_api_key(self) -> bool:
+        return bool(self.openrouter_api_key)
+
+
+def load_settings(
+    env_file: Path | str | None = None,
+    project_root: Path | str | None = None,
+) -> Settings:
+    """Load and validate settings. Raises ConfigurationError if invalid."""
+    root = Path(project_root) if project_root else PROJECT_ROOT
+    env_path = Path(env_file) if env_file else root / ".env"
+    env_found = env_path.is_file()
+
+    values: dict[str, str] = {}
+    if env_found:
+        values.update({k: v for k, v in dotenv_values(env_path).items() if v is not None})
+    values.update({k: v for k, v in os.environ.items() if k.startswith(_ENV_PREFIXES)})
+
+    log_level = values.get("JARVIS_LOG_LEVEL", "INFO").strip().upper() or "INFO"
+    if log_level not in VALID_LOG_LEVELS:
+        raise ConfigurationError(
+            f"Invalid JARVIS_LOG_LEVEL '{log_level}'.",
+            details={"allowed": sorted(VALID_LOG_LEVELS)},
+        )
+
+    logs_dir = root / "logs"
+    data_dir = root / "data"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    return Settings(
+        project_root=root,
+        logs_dir=logs_dir,
+        data_dir=data_dir,
+        env_file_found=env_found,
+        log_level=log_level,
+        openrouter_model=values.get("OPENROUTER_MODEL", "").strip(),
+        openrouter_api_key=values.get("OPENROUTER_API_KEY", "").strip(),
+    )

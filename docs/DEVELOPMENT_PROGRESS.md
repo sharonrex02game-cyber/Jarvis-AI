@@ -2,19 +2,23 @@
 
 ## Current phase
 
-Phase 1 - Core foundation (not started)
+Phase 2 - OpenRouter integration (not started)
 
 ## Completed
 
 - Phase 0 - Planning and environment
-  - Python 3.12.8 and Git confirmed
-  - Clean project folder, virtual environment and Git repository
-  - Folder structure, .env.example, requirements.txt
-  - Documentation files; reproducible install tested; first commit made
+- Phase 1 - Core foundation
+  - core/errors.py: structured error types
+  - config/settings.py: .env loading and validation, API key hidden in repr
+  - core/logger.py: console and rotating file logging, secrets redacted
+  - core/module_base.py and core/module_loader.py: module interface, failure isolation
+  - core/lifecycle.py: start, stop, 20 start/stop cycles tested
+  - main.py: basic CLI (/help, /status, /quit), clean Ctrl+C handling
+  - 27 automated tests passing; manual checks passed on the target laptop
 
 ## Current tasks
 
-- Plan Phase 1: lifecycle, configuration, logging, error handling, module loading, basic CLI
+- Plan Phase 2: OpenRouter provider, model testing, structured tool calling
 
 ## Known problems
 
@@ -22,4 +26,4 @@ Phase 1 - Core foundation (not started)
 
 ## Next steps
 
-- Phase 1 design proposal, then implementation one module at a time
+- Phase 2 design proposal, including how the model will be chosen by testing
