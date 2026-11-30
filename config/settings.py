@@ -27,6 +27,7 @@ class Settings:
     env_file_found: bool = False
     log_level: str = "INFO"
     openrouter_model: str = ""
+    openrouter_fallback_models: tuple[str, ...] = ()
     openrouter_api_key: str = field(default="", repr=False)
 
     @property
@@ -67,5 +68,10 @@ def load_settings(
         env_file_found=env_found,
         log_level=log_level,
         openrouter_model=values.get("OPENROUTER_MODEL", "").strip(),
+                openrouter_fallback_models=tuple(
+            m.strip()
+            for m in values.get("OPENROUTER_FALLBACK_MODELS", "").split(",")
+            if m.strip()
+        ),
         openrouter_api_key=values.get("OPENROUTER_API_KEY", "").strip(),
     )
