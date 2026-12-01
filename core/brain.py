@@ -45,7 +45,9 @@ class Brain:
         selector: ModelSelector,
         tools: list[ToolSpec] | None = None,
         context: ContextManager | None = None,
+        placeholder_results: bool = True,
     ) -> None:
+        self.placeholder_results = placeholder_results
         self.provider = provider
         self.selector = selector
         self.tools = list(tools or [])
@@ -64,6 +66,13 @@ class Brain:
 
     def ask(self, user_text: str) -> BrainResult:
         self.context.add_user(user_text)
+        return self._step()
+
+    def step(self) -> BrainResult:
+        """Continue the turn after tool results have been added."""
+        return self._step()
+
+    def _step(self) -> BrainResult:
         skipped: list[tuple[str, str]] = []
         for model in self.selector.chain():
             started = time.perf_counter()
@@ -78,7 +87,7 @@ class Brain:
                 log.warning("Model %s failed: %s", model, exc.message)
                 skipped.append((model, exc.message))
                 continue
-            except Exception:
+            except BaseException:
                 self.context.rollback_last_user()
                 raise
 
@@ -89,9 +98,9 @@ class Brain:
                 found = check_tool_call(call, self.tools)
                 if found:
                     problems[call.id] = found
-                self.context.add_tool_result(call.id, NOT_EXECUTED)
             return BrainResult(response, model, seconds, tuple(skipped), problems)
-
+            if self.placeholder_results:
+                    self.context.add_tool_result(call.id, NOT_EXECUTED)
         self.context.rollback_last_user()
         summary = "; ".join(f"{model}: {reason}" for model, reason in skipped)
         raise ProviderError(

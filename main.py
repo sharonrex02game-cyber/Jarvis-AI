@@ -13,6 +13,12 @@ from core.sample_tools import SAMPLE_TOOLS
 from providers.openrouter import OpenRouterProvider
 from providers.retry import RetryingProvider
 
+from core.agent import Agent, AgentResult
+from core.execution_engine import ExecutionEngine
+from security.audit_log import AuditLog
+from security.permissions import PermissionManager
+from tools import build_registry
+
 HELP_TEXT = """Commands:
   /help         show this help
   /status       show application and module status
@@ -41,6 +47,38 @@ def build_brain(app: Application) -> Brain | None:
     )
     return Brain(provider, selector, SAMPLE_TOOLS)
 
+def ask_confirmation(prompt: str) -> bool:
+    try:
+        answer = input(f"{prompt}\nAllow? (yes/no): ")
+    except (EOFError, KeyboardInterrupt):
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
+def build_agent(app: Application) -> Agent | None:
+    settings = app.settings
+    if settings is None or not settings.has_api_key:
+        return None
+    registry = build_registry(settings)
+    engine = ExecutionEngine(
+        registry, PermissionManager(ask_confirmation), AuditLog(settings.data_dir / "audit.log")
+    )
+    provider = RetryingProvider(OpenRouterProvider(settings.openrouter_api_key, ""))
+    selector = ModelSelector(settings.openrouter_model, settings.openrouter_fallback_models or None)
+    brain = Brain(provider, selector, registry.specs(), placeholder_results=False)
+    return Agent(brain, engine)
+
+
+def format_agent_result(result: AgentResult) -> str:
+    lines = list(result.trace)
+    if result.text.strip():
+        lines.append(result.text.strip())
+    if result.status == "stopped":
+        lines.append("Task stopped.")
+    elif result.status == "max_steps":
+        lines.append("(stopped: too many steps without finishing)")
+    lines.append(f"[{result.model} | {result.seconds:.1f}s]")
+    return "\n".join(lines)
 
 def format_result(result: BrainResult) -> str:
     lines = []
@@ -61,9 +99,10 @@ def format_result(result: BrainResult) -> str:
 
 
 def handle_command(
-    app: Application, line: str, brain: Brain | None = None
-) -> tuple[str, bool]:
+    app: Application, line: str, brain: Brain | None = None, agent: Agent | None = None) -> tuple[str, bool]:
     """Return (text to show, keep_running)."""
+    if agent is not None and brain is None:
+        brain = agent.brain
     text = line.strip()
     if not text:
         return "", True
@@ -108,6 +147,8 @@ def handle_command(
     if brain is None:
         return NO_BRAIN, True
     try:
+        if agent is not None:
+            return format_agent_result(agent.run(text)), True
         result = brain.ask(text)
     except ProviderAuthError as exc:
         return f"{exc.message}\nCheck OPENROUTER_API_KEY in your .env file.", True
@@ -121,10 +162,12 @@ def run_cli(
     input_fn: Callable[[str], str] = input,
     output_fn: Callable[[str], None] = print,
     brain: Brain | None = None,
+    agent: Agent | None = None,
 ) -> None:
     output_fn("Jarvis is ready. Type /help for commands.")
-    if brain is not None:
-        output_fn(f"AI model: {brain.selector.primary}")
+    shown = brain or (agent.brain if agent else None)
+    if shown is not None:
+        output_fn(f"AI model: {shown.selector.primary}")
     else:
         output_fn("AI brain not connected (no API key).")
     while True:
@@ -134,7 +177,7 @@ def run_cli(
             output_fn("")
             output_fn("Shutting down.")
             return
-        reply, keep_running = handle_command(app, line, brain)
+        reply, keep_running = handle_command(app, line, brain, agent)
         if reply:
             output_fn(reply)
         if not keep_running:
@@ -151,16 +194,16 @@ def main() -> int:
             print(f"Details: {exc.details}")
         return 2
 
-    brain = None
+    agent = None
     try:
         try:
-            brain = build_brain(app)
+            agent = build_agent(app)
         except ConfigurationError as exc:
-            print(f"AI brain disabled: {exc.message}")
-        run_cli(app, brain=brain)
+            print(f"AI agent disabled: {exc.message}")
+        run_cli(app, agent=agent)
     finally:
-        if brain is not None:
-            brain.close()
+        if agent is not None:
+            agent.brain.close()
         app.stop()
     return 0
 
