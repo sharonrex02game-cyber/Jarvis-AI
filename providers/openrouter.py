@@ -52,6 +52,14 @@ def _message_to_dict(message: Message) -> dict[str, Any]:
             }
             for call in message.tool_calls
         ]
+    elif message.images:
+        data["content"] = [{"type": "text", "text": message.content}] + [
+            {"type": "image_url", "image_url": {"url": url}} for url in message.images
+        ]
+    elif message.images:
+        data["content"] = [{"type": "text", "text": message.content}] + [
+            {"type": "image_url", "image_url": {"url": url}} for url in message.images
+        ]
     else:
         data["content"] = message.content
     return data
@@ -165,7 +173,7 @@ class OpenRouterProvider(BaseProvider):
                 f"OpenRouter rejected the API key (HTTP {status}){suffix}", details=details
             )
         if status == 429:
-            details["retryable"] = True
+            details["retryable"] = "per-day" not in detail.lower()
             try:
                 details["retry_after"] = float(response.headers["retry-after"])
             except (KeyError, ValueError):

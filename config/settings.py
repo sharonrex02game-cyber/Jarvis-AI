@@ -1,9 +1,11 @@
-"""Application settings for Jarvis.
+"""
+Application settings for Jarvis.
 
 Values come from the .env file, and real environment variables override
 them. The API key is never shown in repr() output, so it cannot leak into
 logs by accident.
 """
+
 from __future__ import annotations
 
 import os
@@ -13,6 +15,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 from core.errors import ConfigurationError
+from config.models import DEFAULT_PRIMARY
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
@@ -29,11 +32,29 @@ class Settings:
     openrouter_model: str = ""
     openrouter_fallback_models: tuple[str, ...] = ()
     allowed_dirs: tuple[str, ...] = ()
+    openrouter_vision_model: str = DEFAULT_PRIMARY
+
+    stt_model: str = "small.en"
+    tts_voice: str = "bm_george"
+    wake_threshold: float = 0.5
+
     openrouter_api_key: str = field(default="", repr=False)
 
     @property
     def has_api_key(self) -> bool:
         return bool(self.openrouter_api_key)
+
+
+def _float(text: str, default: float) -> float:
+    if not text.strip():
+        return default
+    try:
+        value = float(text)
+    except ValueError:
+        raise ConfigurationError(f"JARVIS_WAKE_THRESHOLD must be a number, got '{text}'.") from None
+    if not 0.05 <= value <= 0.99:
+        raise ConfigurationError("JARVIS_WAKE_THRESHOLD must be between 0.05 and 0.99.")
+    return value
 
 
 def load_settings(
@@ -69,13 +90,23 @@ def load_settings(
         env_file_found=env_found,
         log_level=log_level,
         openrouter_model=values.get("OPENROUTER_MODEL", "").strip(),
-                openrouter_fallback_models=tuple(
+        openrouter_fallback_models=tuple(
             m.strip()
             for m in values.get("OPENROUTER_FALLBACK_MODELS", "").split(",")
             if m.strip()
         ),
-                allowed_dirs=tuple(
-            d.strip() for d in values.get("JARVIS_ALLOWED_DIRS", "").split(";") if d.strip()
+        allowed_dirs=tuple(
+            d.strip()
+            for d in values.get("JARVIS_ALLOWED_DIRS", "").split(";")
+            if d.strip()
         ),
+        openrouter_vision_model=values.get(
+            "OPENROUTER_VISION_MODEL", ""
+        ).strip() or DEFAULT_PRIMARY,
+
+        stt_model=values.get("JARVIS_STT_MODEL", "").strip() or "small.en",
+        tts_voice=values.get("JARVIS_TTS_VOICE", "").strip() or "bm_george",
+        wake_threshold=_float(values.get("JARVIS_WAKE_THRESHOLD", ""), 0.5),
+
         openrouter_api_key=values.get("OPENROUTER_API_KEY", "").strip(),
     )

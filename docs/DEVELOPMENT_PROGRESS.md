@@ -2,25 +2,21 @@
 
 ## Current phase
 
-Phase 5 - Browser automation (pending live results)
+Phase 7 - Voice (pending live results)
 
 ## Completed
 
-- Phase 0 - Planning and environment
-- Phase 1 - Core foundation
-- Phase 2 - OpenRouter integration
-- Phase 3 - Agent loop, tool registry, permissions, audit log
-- Phase 4 - Applications, windows, keyboard, mouse, authorised-folder files
-- Phase 5 - Playwright browser tools on a dedicated thread, own Chrome profile,
-  http/https only, private addresses blocked, click and form-fill need confirmation,
-  password fields refused, page text marked untrusted
+- Phases 0 to 6: foundation, OpenRouter, agent and permissions, computer control, browser, vision and OCR
+- Phase 7: openWakeWord "Hey Jarvis", faster-whisper speech recognition, Kokoro British voice,
+  voice conversation loop with follow-ups, interruption by wake word, spoken permission requests,
+  models unload after 5 idle minutes
 
 ## Known limits
 
-- Page text is sent to the AI model; free models log prompts
-- DNS-based access to private addresses is not checked (only literal addresses and localhost)
-- Mouse clicks need confirmation until Phase 6 adds vision
+- Voice mode is started with /voice; running at startup comes in Phase 11
+- Interruption works best with headphones (speakers can feed back into the mic)
+- Spoken permission is not yet tied to identity (Phase 8)
 
 ## Next steps
 
-- Phase 6: screenshots, OCR, screen understanding
+- Phase 8: identity verification (voice, camera face check, PIN fallback)

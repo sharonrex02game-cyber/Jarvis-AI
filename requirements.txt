@@ -4,3 +4,9 @@ python-dotenv==1.2.4httpx==0.29.0
 psutil==7.2.2
 PyAutoGUI==0.9.54
 playwright==1.65.3
+pillow==13.0.0
+winocr==0.0.15
+faster-whisper==1.2.1
+kokoro-onnx==0.6.1
+openwakeword==0.6.0
+sounddevice==0.5.6

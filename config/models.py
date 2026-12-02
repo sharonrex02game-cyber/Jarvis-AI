@@ -24,11 +24,7 @@ CANDIDATES = (
         "Nemotron 3 Nano Omni (free)",
         "Fallback. Tools yes, JSON mode no. Free endpoint use is logged by NVIDIA.",
     ),
-    ModelInfo(
-        "particle-ai/particle-1:free",
-        "Particle-1 (free)",
-        "Fallback. Coding-focused. Tools and images.",
-    ),
+
 )
 
 DEFAULT_PRIMARY = CANDIDATES[0].slug

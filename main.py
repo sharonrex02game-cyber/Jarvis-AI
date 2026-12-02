@@ -1,3 +1,4 @@
+
 """Jarvis entry point: command-line interface with the AI brain (Phase 2)."""
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from core.lifecycle import Application
 from core.sample_tools import SAMPLE_TOOLS
 from providers.openrouter import OpenRouterProvider
 from providers.retry import RetryingProvider
+from providers.base_provider import Message
 
 from core.agent import Agent, AgentResult
 from core.execution_engine import ExecutionEngine
@@ -26,6 +28,7 @@ HELP_TEXT = """Commands:
   /model        show the current model
   /model NAME   switch model, for example /model provider/model-name
   /reset        clear the conversation
+  /voice        talk to Jarvis by voice (say "Hey Jarvis")
   /quit         shut down Jarvis
 
 Any other text is sent to the AI. Tool calls are shown but not executed yet."""
@@ -47,6 +50,7 @@ def build_brain(app: Application) -> Brain | None:
     )
     return Brain(provider, selector, SAMPLE_TOOLS)
 
+
 def ask_confirmation(prompt: str) -> bool:
     try:
         answer = input(f"{prompt}\nAllow? (yes/no): ")
@@ -59,11 +63,18 @@ def build_agent(app: Application) -> Agent | None:
     settings = app.settings
     if settings is None or not settings.has_api_key:
         return None
-    registry = build_registry(settings)
+    provider = RetryingProvider(OpenRouterProvider(settings.openrouter_api_key, ""))
+
+    def vision(data_url: str, question: str) -> str:
+        reply = provider.complete(
+            [Message.user(question, images=(data_url,))], None, model=settings.openrouter_vision_model
+        )
+        return reply.content
+
+    registry = build_registry(settings, vision)
     engine = ExecutionEngine(
         registry, PermissionManager(ask_confirmation), AuditLog(settings.data_dir / "audit.log")
     )
-    provider = RetryingProvider(OpenRouterProvider(settings.openrouter_api_key, ""))
     selector = ModelSelector(settings.openrouter_model, settings.openrouter_fallback_models or None)
     brain = Brain(provider, selector, registry.specs(), placeholder_results=False)
     return Agent(brain, engine)
@@ -79,6 +90,7 @@ def format_agent_result(result: AgentResult) -> str:
         lines.append("(stopped: too many steps without finishing)")
     lines.append(f"[{result.model} | {result.seconds:.1f}s]")
     return "\n".join(lines)
+
 
 def format_result(result: BrainResult) -> str:
     lines = []
@@ -99,7 +111,8 @@ def format_result(result: BrainResult) -> str:
 
 
 def handle_command(
-    app: Application, line: str, brain: Brain | None = None, agent: Agent | None = None) -> tuple[str, bool]:
+    app: Application, line: str, brain: Brain | None = None, agent: Agent | None = None
+) -> tuple[str, bool]:
     """Return (text to show, keep_running)."""
     if agent is not None and brain is None:
         brain = agent.brain
@@ -142,6 +155,18 @@ def handle_command(
             if brain is not None:
                 brain.reset()
             return "Conversation cleared.", True
+
+        if command == "/voice":
+            if agent is None:
+                return NO_BRAIN, True
+            from voice.conversation import run_voice
+
+            try:
+                run_voice(app, agent, restore_confirm=ask_confirmation)
+            except JarvisError as exc:
+                return f"Voice problem: {exc.message}", True
+            return "Voice mode ended.", True
+
         return f"Unknown command '{command}'. Type /help.", True
 
     if brain is None:

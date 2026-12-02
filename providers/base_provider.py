@@ -58,6 +58,7 @@ class Message:
     content: str = ""
     tool_calls: tuple[ToolCall, ...] = ()
     tool_call_id: str | None = None
+    images: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.role not in VALID_ROLES:
@@ -70,8 +71,8 @@ class Message:
         return cls("system", content)
 
     @classmethod
-    def user(cls, content: str) -> "Message":
-        return cls("user", content)
+    def user(cls, content: str, images: tuple[str, ...] = ()) -> "Message":
+        return cls("user", content, images=images)
 
     @classmethod
     def assistant(cls, content: str = "", tool_calls: tuple[ToolCall, ...] = ()) -> "Message":

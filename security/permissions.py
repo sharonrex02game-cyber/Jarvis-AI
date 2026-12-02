@@ -9,7 +9,8 @@ from core.tool_registry import Tool
 class PermissionManager:
     def __init__(self, confirm: Callable[[str], bool] | None = None) -> None:
         self._confirm = confirm or (lambda prompt: False)  # no confirm callback = deny
-
+    def set_confirm(self, confirm: Callable[[str], bool]) -> None:
+        self._confirm = confirm
     def check(self, tool: Tool, arguments: dict) -> tuple[bool, str]:
         if tool.permission_level == 1:
             return True, "auto"
