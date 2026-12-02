@@ -98,9 +98,10 @@ class Brain:
                 found = check_tool_call(call, self.tools)
                 if found:
                     problems[call.id] = found
-            return BrainResult(response, model, seconds, tuple(skipped), problems)
-            if self.placeholder_results:
+                if self.placeholder_results:
                     self.context.add_tool_result(call.id, NOT_EXECUTED)
+            return BrainResult(response, model, seconds, tuple(skipped), problems)
+
         self.context.rollback_last_user()
         summary = "; ".join(f"{model}: {reason}" for model, reason in skipped)
         raise ProviderError(
