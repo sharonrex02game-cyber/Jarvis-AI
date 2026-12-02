@@ -2,22 +2,25 @@
 
 ## Current phase
 
-Phase 4 - Computer control (verified on the target laptop: pending live results)
+Phase 5 - Browser automation (pending live results)
 
 ## Completed
 
 - Phase 0 - Planning and environment
 - Phase 1 - Core foundation
-- Phase 2 - OpenRouter integration (default model chosen from the evaluation results)
+- Phase 2 - OpenRouter integration
 - Phase 3 - Agent loop, tool registry, permissions, audit log
-- Phase 4 - Application allowlist, windows, keyboard, mouse, authorised-folder file tools
+- Phase 4 - Applications, windows, keyboard, mouse, authorised-folder files
+- Phase 5 - Playwright browser tools on a dedicated thread, own Chrome profile,
+  http/https only, private addresses blocked, click and form-fill need confirmation,
+  password fields refused, page text marked untrusted
 
 ## Known limits
 
+- Page text is sent to the AI model; free models log prompts
+- DNS-based access to private addresses is not checked (only literal addresses and localhost)
 - Mouse clicks need confirmation until Phase 6 adds vision
-- UI Automation (accessibility-based clicking) planned for Phase 6
-- Typing into the wrong window is possible if focus changes; terminals and Win-key shortcuts are blocked
 
 ## Next steps
 
-- Phase 5: browser automation (Playwright)
+- Phase 6: screenshots, OCR, screen understanding

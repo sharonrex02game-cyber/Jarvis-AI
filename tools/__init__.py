@@ -6,7 +6,7 @@ from tools.keyboard import register_keyboard_tools
 from tools.mouse import register_mouse_tools
 from tools.system import register_system_tools
 from tools.windows import register_window_tools
-
+from tools.browser import BrowserSession, register_browser_tools
 
 def build_registry(settings: Settings) -> ToolRegistry:
     registry = ToolRegistry()
@@ -16,4 +16,5 @@ def build_registry(settings: Settings) -> ToolRegistry:
     register_window_tools(registry)
     register_keyboard_tools(registry)
     register_mouse_tools(registry)
+    register_browser_tools(registry, BrowserSession(settings.data_dir / "browser_profile"))
     return registry
