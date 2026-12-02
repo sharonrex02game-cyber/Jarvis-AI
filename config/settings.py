@@ -28,6 +28,7 @@ class Settings:
     log_level: str = "INFO"
     openrouter_model: str = ""
     openrouter_fallback_models: tuple[str, ...] = ()
+    allowed_dirs: tuple[str, ...] = ()
     openrouter_api_key: str = field(default="", repr=False)
 
     @property
@@ -72,6 +73,9 @@ def load_settings(
             m.strip()
             for m in values.get("OPENROUTER_FALLBACK_MODELS", "").split(",")
             if m.strip()
+        ),
+                allowed_dirs=tuple(
+            d.strip() for d in values.get("JARVIS_ALLOWED_DIRS", "").split(";") if d.strip()
         ),
         openrouter_api_key=values.get("OPENROUTER_API_KEY", "").strip(),
     )

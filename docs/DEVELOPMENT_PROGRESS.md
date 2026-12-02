@@ -2,28 +2,22 @@
 
 ## Current phase
 
-Phase 2 - OpenRouter integration (not started)
+Phase 4 - Computer control (verified on the target laptop: pending live results)
 
 ## Completed
 
 - Phase 0 - Planning and environment
 - Phase 1 - Core foundation
-  - core/errors.py: structured error types
-  - config/settings.py: .env loading and validation, API key hidden in repr
-  - core/logger.py: console and rotating file logging, secrets redacted
-  - core/module_base.py and core/module_loader.py: module interface, failure isolation
-  - core/lifecycle.py: start, stop, 20 start/stop cycles tested
-  - main.py: basic CLI (/help, /status, /quit), clean Ctrl+C handling
-  - 27 automated tests passing; manual checks passed on the target laptop
+- Phase 2 - OpenRouter integration (default model chosen from the evaluation results)
+- Phase 3 - Agent loop, tool registry, permissions, audit log
+- Phase 4 - Application allowlist, windows, keyboard, mouse, authorised-folder file tools
 
-## Current tasks
+## Known limits
 
-- Plan Phase 2: OpenRouter provider, model testing, structured tool calling
-
-## Known problems
-
-- None yet
+- Mouse clicks need confirmation until Phase 6 adds vision
+- UI Automation (accessibility-based clicking) planned for Phase 6
+- Typing into the wrong window is possible if focus changes; terminals and Win-key shortcuts are blocked
 
 ## Next steps
 
-- Phase 2 design proposal, including how the model will be chosen by testing
+- Phase 5: browser automation (Playwright)

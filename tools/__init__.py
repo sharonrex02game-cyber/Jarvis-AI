@@ -1,11 +1,19 @@
 from config.settings import Settings
 from core.tool_registry import ToolRegistry
+from tools.applications import register_application_tools
 from tools.files import Workspace, register_file_tools
+from tools.keyboard import register_keyboard_tools
+from tools.mouse import register_mouse_tools
 from tools.system import register_system_tools
+from tools.windows import register_window_tools
 
 
 def build_registry(settings: Settings) -> ToolRegistry:
     registry = ToolRegistry()
     register_system_tools(registry)
-    register_file_tools(registry, Workspace(settings.data_dir / "workspace"))
+    register_file_tools(registry, Workspace(settings.data_dir / "workspace", settings.allowed_dirs))
+    register_application_tools(registry, settings.data_dir / "apps.json")
+    register_window_tools(registry)
+    register_keyboard_tools(registry)
+    register_mouse_tools(registry)
     return registry
