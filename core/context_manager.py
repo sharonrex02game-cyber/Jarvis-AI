@@ -17,7 +17,8 @@ class ContextManager:
         max_messages: int = 30,
         max_chars: int = 24000,
     ) -> None:
-        self._system = Message.system(system_prompt)
+        self._system_text = system_prompt
+        self._extra = ""
         self._history: list[Message] = []
         self._max_messages = max_messages
         self._max_chars = max_chars
@@ -31,8 +32,13 @@ class ContextManager:
     def add_tool_result(self, tool_call_id: str, content: str) -> None:
         self._add(Message.tool_result(tool_call_id, content))
 
+    def set_extra(self, text: str) -> None:
+        """Extra system text for the next request (such as relevant saved notes)."""
+        self._extra = text or ""
+
     def messages(self) -> list[Message]:
-        return [self._system, *self._history]
+        system = self._system_text + ("\n\n" + self._extra if self._extra else "")
+        return [Message.system(system), *self._history]
 
     def clear(self) -> None:
         self._history.clear()

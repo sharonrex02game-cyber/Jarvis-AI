@@ -16,25 +16,40 @@ class AgentResult:
     status: str  # done | max_steps | stopped
     model: str
     seconds: float
+    skipped: tuple = ()  # models that failed and were skipped this turn
 
 
 class Agent:
-    def __init__(self, brain: Brain, engine: ExecutionEngine, max_steps: int = 8) -> None:
+    def __init__(self, brain: Brain, engine: ExecutionEngine, max_steps: int = 8, memory=None) -> None:
         self.brain = brain
         self.engine = engine
         self.max_steps = max_steps
+        self.memory = memory
 
     def run(self, user_text: str) -> AgentResult:
         started = time.perf_counter()
         trace: list[str] = []
         model = ""
         pending: list = []
+        skipped: list[str] = []
 
         def finish(text: str, status: str) -> AgentResult:
-            return AgentResult(text, trace, status, model, time.perf_counter() - started)
+            if self.memory is not None:
+                try:
+                    self.memory.log_task(user_text, trace, status)
+                except Exception:
+                    pass
+            return AgentResult(text, trace, status, model, time.perf_counter() - started,
+                               tuple(dict.fromkeys(skipped)))
 
         try:
+            if self.memory is not None:
+                try:
+                    self.brain.context.set_extra(self.memory.context_for(user_text))
+                except Exception:
+                    pass
             result = self.brain.ask(user_text)
+            skipped.extend(m for m, _ in result.skipped)
             steps = 0
             while True:
                 model = result.model_used
@@ -55,6 +70,7 @@ class Agent:
                     self.brain.context.add_tool_result(call.id, outcome.to_message())
                     pending.pop(0)
                 result = self.brain.step()
+                skipped.extend(m for m, _ in result.skipped)
         except KeyboardInterrupt:
             for call in pending:
                 self.brain.context.add_tool_result(call.id, "Cancelled by the user.")

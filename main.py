@@ -6,7 +6,7 @@ import json
 import sys
 from typing import Callable
 
-from config.models import CANDIDATES, ModelSelector
+from config.models import CANDIDATES, Cooldowns, ModelSelector
 from core.brain import Brain, BrainResult
 from core.errors import ConfigurationError, JarvisError, ProviderAuthError
 from core.lifecycle import Application
@@ -14,6 +14,8 @@ from core.sample_tools import SAMPLE_TOOLS
 from providers.openrouter import OpenRouterProvider
 from providers.retry import RetryingProvider
 from providers.base_provider import Message
+from memory.database import Database
+from memory.memory_manager import MemoryManager
 
 from core.agent import Agent, AgentResult
 from core.execution_engine import ExecutionEngine
@@ -29,6 +31,9 @@ HELP_TEXT = """Commands:
   /model NAME   switch model, for example /model provider/model-name
   /reset        clear the conversation
   /voice        talk to Jarvis by voice (say "Hey Jarvis")
+  /memory       show what Jarvis remembers
+  /forget ID    delete one memory (or: /forget all)
+  /retry        clear model cooldowns and try all models again
   /quit         shut down Jarvis
 
 Any other text is sent to the AI. Tool calls are shown but not executed yet."""
@@ -71,17 +76,23 @@ def build_agent(app: Application) -> Agent | None:
         )
         return reply.content
 
-    registry = build_registry(settings, vision)
+    memory = MemoryManager(Database(settings.data_dir / "memory.db"))
+    registry = build_registry(settings, vision, memory)
     engine = ExecutionEngine(
         registry, PermissionManager(ask_confirmation), AuditLog(settings.data_dir / "audit.log")
     )
-    selector = ModelSelector(settings.openrouter_model, settings.openrouter_fallback_models or None)
+    selector = ModelSelector(
+        settings.openrouter_model,
+        settings.openrouter_fallback_models or None,
+        Cooldowns(settings.data_dir / "model_cooldowns.json"),
+    )
     brain = Brain(provider, selector, registry.specs(), placeholder_results=False)
-    return Agent(brain, engine)
-
+    return Agent(brain, engine, memory=memory)
 
 def format_agent_result(result: AgentResult) -> str:
     lines = list(result.trace)
+    if result.skipped:
+        lines.insert(0, f"(switched model: {', '.join(result.skipped)} unavailable)")
     if result.text.strip():
         lines.append(result.text.strip())
     if result.status == "stopped":
@@ -166,7 +177,24 @@ def handle_command(
             except JarvisError as exc:
                 return f"Voice problem: {exc.message}", True
             return "Voice mode ended.", True
-
+        if command == "/retry":
+            if brain is None:
+                return NO_BRAIN, True
+            brain.selector.cooldowns.clear()
+            return "Model cooldowns cleared. I will try all models again.", True
+        if command in ("/memory", "/forget"):
+            memory = getattr(agent, "memory", None)
+            if memory is None:
+                return "Memory is not available.", True
+            if command == "/memory":
+                rows = memory.list(limit=40)
+                return "\n".join(f"{r['id']:>4}  [{r['category']}] {r['text']}" for r in rows) or "No memories saved.", True
+            if argument == "all":
+                memory.clear()
+                return "All memories deleted.", True
+            if argument.isdigit():
+                return ("Deleted." if memory.forget(int(argument)) else "No memory with that id."), True
+            return "Usage: /forget ID   or   /forget all", True
         return f"Unknown command '{command}'. Type /help.", True
 
     if brain is None:

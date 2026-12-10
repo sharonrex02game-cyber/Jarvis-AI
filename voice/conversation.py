@@ -99,9 +99,13 @@ class VoiceLoop:
 
         self.output(f"[transcribe {getattr(self.stt, 'last_seconds', 0.0):.1f}s | agent {result.seconds:.1f}s | {result.model}]")
 
+        note = "I've switched to a backup model, sir. " if getattr(result, "skipped", ()) else ""
         if result.status == "stopped":
             return "Stopped, sir."
-
+        if result.status == "max_steps":
+            return "I couldn't finish that within my step limit, sir."
+        return note + (speakable(result.text) or "Done, sir.")
+    
         if result.status == "max_steps":
             return "I couldn't finish that within my step limit, sir."
 
