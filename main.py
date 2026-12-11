@@ -16,6 +16,11 @@ from providers.retry import RetryingProvider
 from providers.base_provider import Message
 from memory.database import Database
 from memory.memory_manager import MemoryManager
+from security.authentication import Identity
+from security.enrollment import handle_identity_command
+from security.pin import PinStore
+from vision.face_verification import FaceVerifier
+from voice.speaker_verification import SpeakerEmbedder
 
 from core.agent import Agent, AgentResult
 from core.execution_engine import ExecutionEngine
@@ -34,6 +39,7 @@ HELP_TEXT = """Commands:
   /memory       show what Jarvis remembers
   /forget ID    delete one memory (or: /forget all)
   /retry        clear model cooldowns and try all models again
+  /identity     show identity setup;  /pin set, /enroll voice, /enroll face, /verify, /lock
   /quit         shut down Jarvis
 
 Any other text is sent to the AI. Tool calls are shown but not executed yet."""
@@ -78,9 +84,17 @@ def build_agent(app: Application) -> Agent | None:
 
     memory = MemoryManager(Database(settings.data_dir / "memory.db"))
     registry = build_registry(settings, vision, memory)
-    engine = ExecutionEngine(
-        registry, PermissionManager(ask_confirmation), AuditLog(settings.data_dir / "audit.log")
+    audit = AuditLog(settings.data_dir / "audit.log")
+    identity = Identity(
+        settings.data_dir / "identity",
+        PinStore(settings.data_dir / "identity" / "pin.json"),
+        voice=SpeakerEmbedder(settings.project_root / "models" / "identity"),
+        face=FaceVerifier(settings.project_root / "models" / "identity"),
+        voice_threshold=settings.voice_threshold,
+        session_minutes=settings.session_minutes,
+        audit=audit,
     )
+    engine = ExecutionEngine(registry, PermissionManager(ask_confirmation, identity), audit)
     selector = ModelSelector(
         settings.openrouter_model,
         settings.openrouter_fallback_models or None,
@@ -173,7 +187,8 @@ def handle_command(
             from voice.conversation import run_voice
 
             try:
-                run_voice(app, agent, restore_confirm=ask_confirmation)
+                run_voice(app, agent, restore_confirm=ask_confirmation,
+                          identity=agent.engine.permissions.identity)
             except JarvisError as exc:
                 return f"Voice problem: {exc.message}", True
             return "Voice mode ended.", True
@@ -195,6 +210,14 @@ def handle_command(
             if argument.isdigit():
                 return ("Deleted." if memory.forget(int(argument)) else "No memory with that id."), True
             return "Usage: /forget ID   or   /forget all", True
+        if command in ("/identity", "/pin", "/enroll", "/verify", "/lock"):
+            identity = agent.engine.permissions.identity if agent else None
+            if identity is None:
+                return NO_BRAIN, True
+            try:
+                return handle_identity_command(identity, command, argument), True
+            except JarvisError as exc:
+                return exc.message, True
         return f"Unknown command '{command}'. Type /help.", True
 
     if brain is None:

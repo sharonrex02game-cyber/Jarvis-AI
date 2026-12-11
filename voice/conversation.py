@@ -12,9 +12,10 @@ CONFIRMATIONS = ("Yes, sir?", "At your service, sir.", "How may I assist you?")
 
 
 class VoiceLoop:
-    def __init__(self, agent, mic, wake, stt, tts, *, output=print,
+    def __init__(self, agent, mic, wake, stt, tts, *, identity=None, output=print,
                  first_timeout: float = 6.0, followup_seconds: float = 6.0, idle_unload: float = 300.0) -> None:
         self.agent, self.mic, self.wake, self.stt, self.tts = agent, mic, wake, stt, tts
+        self.identity = identity
         self.output = output
         self.first_timeout = first_timeout
         self.followup_seconds = followup_seconds
@@ -73,16 +74,57 @@ class VoiceLoop:
             if is_end_phrase(text):
                 self._say("Very good, sir.")
                 return
-
+            if self.identity is not None and not self.identity.session_active():
+                if not self._authenticate():
+                    return
             interrupted = self._say(self._ask(text))
 
-            timeout = (
-                self.first_timeout if interrupted and first
-                else self.followup_seconds
-            )
+            timeout = self.first_timeout if interrupted else self.followup_seconds
+            first = False
 
             first = False
             self._last_activity = time.monotonic()
+
+    def _verified(self) -> bool:
+        self._say("Identity verified. At your service, sir.")
+        return True
+
+    def _authenticate(self) -> bool:
+        """Voice first, then camera if you agree, then PIN. Fails closed."""
+        ident = self.identity
+        if ident.voice_enrolled():
+            try:
+                ok, score = ident.verify_voice(getattr(self.stt, "last_audio", None))
+            except JarvisError as exc:
+                self.output(f"! {exc.message}")
+                ok, score = False, 0.0
+            self.output(f"[voice match {score:.2f}]")
+            if ok:
+                return self._verified()
+            self._say("I couldn't verify your voice.")
+        if ident.face_enrolled():
+            self._say("Would you like to verify through the camera?")
+            answer = self.stt.listen_and_transcribe(self.mic, 6.0)
+            if answer and parse_yes_no(answer):
+                self._say("Please look at the camera.")
+                try:
+                    ok, score = ident.verify_face()
+                except JarvisError as exc:
+                    self.output(f"! {exc.message}")
+                    ok, score = False, 0.0
+                self.output(f"[face match {score:.2f}]")
+                if ok:
+                    return self._verified()
+                self._say("I couldn't verify your face.")
+        if ident.pin_is_set():
+            self._say("Please enter your PIN on the keyboard.")
+            if ident.verify_pin_interactively():
+                return self._verified()
+            self._say("That PIN was not accepted.")
+        elif not (ident.voice_enrolled() or ident.face_enrolled()):
+            self._say("No identity is set up yet, sir. Please run the setup commands.")
+        self._say("I can't continue without verifying your identity, sir.")
+        return False
 
     def _ask(self, text: str) -> str:
         try:
@@ -106,11 +148,6 @@ class VoiceLoop:
             return "I couldn't finish that within my step limit, sir."
         return note + (speakable(result.text) or "Done, sir.")
     
-        if result.status == "max_steps":
-            return "I couldn't finish that within my step limit, sir."
-
-        return speakable(result.text) or "Done, sir."
-
     def _say(self, text: str) -> bool:
         self.output(f"jarvis> {text}")
         interrupted = self.tts.speak(text, interrupted=self._interrupt_check)
@@ -123,7 +160,7 @@ class VoiceLoop:
         return frame is not None and self.wake.heard(frame, threshold=min(0.95, self.wake.threshold + 0.25))
 
 
-def run_voice(app, agent, restore_confirm, output=print) -> None:
+def run_voice(app, agent, restore_confirm, output=print, identity=None) -> None:
     from voice.audio import MicStream
     from voice.speech_recognition import Transcriber
     from voice.speech_synthesis import Speaker
@@ -133,10 +170,10 @@ def run_voice(app, agent, restore_confirm, output=print) -> None:
     wake = WakeWordDetector(settings.wake_threshold)
     stt = Transcriber(settings.stt_model)
     tts = Speaker(settings.project_root / "models" / "kokoro", settings.tts_voice)
-    loop = VoiceLoop(agent, MicStream(), wake, stt, tts, output=output)
-
+    loop = VoiceLoop(agent, MicStream(), wake, stt, tts, identity=identity, output=output)
     agent.engine.permissions.set_confirm(loop.confirm)
-
+    if identity is not None:
+        identity.console_trusted = False  # voice mode: every speaker must be verified
     try:
         output("Loading the wake-word model...")
         wake.load()
@@ -147,3 +184,5 @@ def run_voice(app, agent, restore_confirm, output=print) -> None:
     finally:
         tts.stop()
         agent.engine.permissions.set_confirm(restore_confirm)
+        if identity is not None:
+            identity.console_trusted = True

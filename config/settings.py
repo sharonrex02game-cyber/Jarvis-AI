@@ -37,6 +37,8 @@ class Settings:
     stt_model: str = "small.en"
     tts_voice: str = "bm_george"
     wake_threshold: float = 0.5
+    voice_threshold: float = 0.5
+    session_minutes: float = 15.0
 
     openrouter_api_key: str = field(default="", repr=False)
 
@@ -45,15 +47,15 @@ class Settings:
         return bool(self.openrouter_api_key)
 
 
-def _float(text: str, default: float) -> float:
+def _float(text: str, default: float, name: str, low: float, high: float) -> float:
     if not text.strip():
         return default
     try:
         value = float(text)
     except ValueError:
-        raise ConfigurationError(f"JARVIS_WAKE_THRESHOLD must be a number, got '{text}'.") from None
-    if not 0.05 <= value <= 0.99:
-        raise ConfigurationError("JARVIS_WAKE_THRESHOLD must be between 0.05 and 0.99.")
+        raise ConfigurationError(f"{name} must be a number, got '{text}'.") from None
+    if not low <= value <= high:
+        raise ConfigurationError(f"{name} must be between {low} and {high}.")
     return value
 
 
@@ -106,7 +108,9 @@ def load_settings(
 
         stt_model=values.get("JARVIS_STT_MODEL", "").strip() or "small.en",
         tts_voice=values.get("JARVIS_TTS_VOICE", "").strip() or "bm_george",
-        wake_threshold=_float(values.get("JARVIS_WAKE_THRESHOLD", ""), 0.5),
-
+        wake_threshold=_float(values.get("JARVIS_WAKE_THRESHOLD", ""), 0.5, "JARVIS_WAKE_THRESHOLD", 0.05, 0.99),
+        voice_threshold=_float(values.get("JARVIS_VOICE_THRESHOLD", ""), 0.5, "JARVIS_VOICE_THRESHOLD", 0.1, 0.95),
+        session_minutes=_float(values.get("JARVIS_SESSION_MINUTES", ""), 15.0, "JARVIS_SESSION_MINUTES", 1, 240),
+        
         openrouter_api_key=values.get("OPENROUTER_API_KEY", "").strip(),
     )

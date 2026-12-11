@@ -1,22 +1,30 @@
 # Development Progress
 
-## Current phase
+## Status
 
-Phase 7 - Voice (pending live results)
+Phases 0 to 9 complete and checked on the target laptop (Phase 10 dashboard skipped on purpose;
+Phase 11 reduced to the items below).
 
-## Completed
+## Built
 
-- Phases 0 to 6: foundation, OpenRouter, agent and permissions, computer control, browser, vision and OCR
-- Phase 7: openWakeWord "Hey Jarvis", faster-whisper speech recognition, Kokoro British voice,
-  voice conversation loop with follow-ups, interruption by wake word, spoken permission requests,
-  models unload after 5 idle minutes
+- Core: lifecycle, settings, logging, module loader
+- AI: OpenRouter provider, retries, model fallback with saved cooldowns, vision model
+- Agent: tool registry (35 tools), permission levels 1 to 3, audit log, multi-step loop
+- Computer control: applications, windows, keyboard, mouse, authorised-folder files
+- Browser (Playwright), screen capture and local OCR, camera
+- Voice: wake word, speech recognition, British voice, interruption, spoken permissions
+- Identity: voice, face, PIN (Argon2id), session, fails closed in voice mode
+- Memory: SQLite, relevant notes only sent to the AI
+- Checks: 162 automated tests and scripts/live_check.py
 
 ## Known limits
 
-- Voice mode is started with /voice; running at startup comes in Phase 11
-- Interruption works best with headphones (speakers can feed back into the mic)
-- Spoken permission is not yet tied to identity (Phase 8)
+- Free models share one daily limit; credit or a paid fallback is the real fix
+- Voice and face matching can be fooled by recordings or photos (no liveness check)
+- Biometric data is stored locally, not encrypted
+- Voice mode starts with /voice (no autostart yet)
 
-## Next steps
+## Not done
 
-- Phase 8: identity verification (voice, camera face check, PIN fallback)
+- Dashboard (optional)
+- Start at login, resource tuning and a final security review

@@ -47,7 +47,7 @@ class ExecutionEngine:
         approved, decision = self.permissions.check(tool, call.arguments)
         if not approved:
             return self._done(call, tool.permission_level, decision,
-                              ToolResult(False, error="The user denied permission for this action."))
+                              ToolResult(False, error=f"Permission not granted ({decision})."))
 
         executor = ThreadPoolExecutor(max_workers=1)
         try:

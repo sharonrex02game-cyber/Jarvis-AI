@@ -150,7 +150,9 @@ class BrowserSession:
                     self._reset()
                     self._launch()
                 live = [p for p in self._context.pages if not p.is_closed()]
-                return live[-1] if live else self._context.new_page()
+                web = [p for p in live if p.url.startswith("http")]
+                chosen = web or live
+                return chosen[-1] if chosen else self._context.new_page()
             except JarvisError:
                 raise
             except Exception:

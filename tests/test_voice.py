@@ -131,11 +131,13 @@ def test_agent_errors_are_spoken_and_the_loop_survives():
     loop.run(max_wakes=1)
     assert "Sorry, sir. boom" in tts.spoken and tts.spoken[-1] == "Very good, sir."
 
-
 def test_interruption_goes_straight_back_to_listening():
+    agent = FakeAgent()
+    replies = iter(["Notepad is open.", "It is noon."])
+    agent.run = lambda text: SimpleNamespace(text=next(replies), trace=[], status="done", model="m", seconds=0.1)
     loop, _, stt, _ = make(
         ["open notepad", "what time is it", "that's all"],
-        tts=FakeTTS(interrupt_on="Notepad"), first_timeout=6.0, followup_seconds=3.0,
+        agent=agent, tts=FakeTTS(interrupt_on="Notepad"), first_timeout=6.0, followup_seconds=3.0,
     )
     loop.run(max_wakes=1)
     assert stt.timeouts == [6.0, 6.0, 3.0]
