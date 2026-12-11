@@ -1,7 +1,7 @@
 
 """Screen capture. Runs only when a tool is called; keeps just the last few saved images."""
 from __future__ import annotations
-
+import itertools
 import base64
 import ctypes
 import io
@@ -19,7 +19,7 @@ except Exception:
     pass
 
 KEEP_LAST = 5
-
+_counter = itertools.count()
 
 def capture_screen() -> Image.Image:
     try:
@@ -49,7 +49,7 @@ def save_screenshot(img: Image.Image, folder) -> Path:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
 
-    path = folder / f"screen_{time.time_ns()}.png"
+    path = folder / f"screen_{time.time_ns()}_{next(_counter):06d}.png"
     img.save(path)
 
     screenshots = sorted(

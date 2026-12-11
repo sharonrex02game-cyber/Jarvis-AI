@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 import sys
 from typing import Callable
-
+from ui.status import StatusWriter
 from config.models import CANDIDATES, Cooldowns, ModelSelector
 from core.brain import Brain, BrainResult
-from core.errors import ConfigurationError, JarvisError, ProviderAuthError
+from core.errors import ConfigurationError, JarvisError, ProviderAuthError, ProviderError
 from core.lifecycle import Application
 from core.sample_tools import SAMPLE_TOOLS
 from providers.openrouter import OpenRouterProvider
@@ -40,6 +40,7 @@ HELP_TEXT = """Commands:
   /forget ID    delete one memory (or: /forget all)
   /retry        clear model cooldowns and try all models again
   /identity     show identity setup;  /pin set, /enroll voice, /enroll face, /verify, /lock
+  /dashboard    open the dashboard in your browser (/dashboard stop to close it)
   /quit         shut down Jarvis
 
 Any other text is sent to the AI. Tool calls are shown but not executed yet."""
@@ -77,11 +78,17 @@ def build_agent(app: Application) -> Agent | None:
     provider = RetryingProvider(OpenRouterProvider(settings.openrouter_api_key, ""))
 
     def vision(data_url: str, question: str) -> str:
-        reply = provider.complete(
-            [Message.user(question, images=(data_url,))], None, model=settings.openrouter_vision_model
-        )
+        try:
+            reply = provider.complete(
+                [Message.user(question, images=(data_url,))], None, model=settings.openrouter_vision_model
+            )
+        except ProviderError as exc:
+            raise JarvisError(
+                f"The photo or screenshot was captured fine, but the vision model failed: {exc.message}"
+            ) from None
         return reply.content
 
+    status = StatusWriter(settings.data_dir / "status.json")
     memory = MemoryManager(Database(settings.data_dir / "memory.db"))
     registry = build_registry(settings, vision, memory)
     audit = AuditLog(settings.data_dir / "audit.log")
@@ -94,14 +101,17 @@ def build_agent(app: Application) -> Agent | None:
         session_minutes=settings.session_minutes,
         audit=audit,
     )
-    engine = ExecutionEngine(registry, PermissionManager(ask_confirmation, identity), audit)
+    identity.status = status
+    permissions = PermissionManager(ask_confirmation, identity, status)
+    engine = ExecutionEngine(registry, permissions, audit)
     selector = ModelSelector(
         settings.openrouter_model,
         settings.openrouter_fallback_models or None,
         Cooldowns(settings.data_dir / "model_cooldowns.json"),
     )
+    status.update(model=selector.primary)
     brain = Brain(provider, selector, registry.specs(), placeholder_results=False)
-    return Agent(brain, engine, memory=memory)
+    return Agent(brain, engine, memory=memory, status=status)
 
 def format_agent_result(result: AgentResult) -> str:
     lines = list(result.trace)
@@ -188,7 +198,7 @@ def handle_command(
 
             try:
                 run_voice(app, agent, restore_confirm=ask_confirmation,
-                          identity=agent.engine.permissions.identity)
+                          identity=agent.engine.permissions.identity, status=agent.status)
             except JarvisError as exc:
                 return f"Voice problem: {exc.message}", True
             return "Voice mode ended.", True
@@ -218,6 +228,10 @@ def handle_command(
                 return handle_identity_command(identity, command, argument), True
             except JarvisError as exc:
                 return exc.message, True
+        if command == "/dashboard":
+            from ui.server import launch_dashboard
+
+            return launch_dashboard(app.settings, argument), True
         return f"Unknown command '{command}'. Type /help.", True
 
     if brain is None:
@@ -280,6 +294,8 @@ def main() -> int:
     finally:
         if agent is not None:
             agent.brain.close()
+        if agent is not None and agent.status is not None:
+            agent.status.close()
         app.stop()
     return 0
 

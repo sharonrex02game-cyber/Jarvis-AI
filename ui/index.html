@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+<header><h1>J.A.R.V.I.S</h1><span id="updated"></span></header>
+<main>
+  <section class="col">
+    <div class="card"><h2>System</h2>
+      <div class="bar" id="bar-cpu"><span class="label"></span><i></i></div>
+      <div class="bar" id="bar-ram"><span class="label"></span><i></i></div>
+      <div class="bar" id="bar-disk"><span class="label"></span><i></i></div>
+      <div class="bar" id="bar-battery"><span class="label"></span><i></i></div>
+      <p id="gpu" class="muted"></p>
+    </div>
+    <div class="card"><h2>Modules</h2><ul id="modules"></ul></div>
+  </section>
+  <section class="center">
+    <div id="orb" data-state="offline"><div class="ring"></div><div class="ring r2"></div><div class="core"></div></div>
+    <div id="state-label">OFFLINE</div>
+    <div id="task"></div>
+    <div id="permission" hidden></div>
+  </section>
+  <section class="col">
+    <div class="card"><h2>AI</h2><ul id="ai"></ul></div>
+    <div class="card"><h2>Status</h2><ul id="flags"></ul></div>
+    <div class="card"><h2>Recent actions</h2><ul id="history"></ul></div>
+  </section>
+</main>
+<script src="/dashboard.js"></script>
+</body>
+</html>

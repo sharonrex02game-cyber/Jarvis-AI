@@ -12,15 +12,23 @@ CONFIRMATIONS = ("Yes, sir?", "At your service, sir.", "How may I assist you?")
 
 
 class VoiceLoop:
-    def __init__(self, agent, mic, wake, stt, tts, *, identity=None, output=print,
+    def __init__(self, agent, mic, wake, stt, tts, *, identity=None, status=None, output=print,
                  first_timeout: float = 6.0, followup_seconds: float = 6.0, idle_unload: float = 300.0) -> None:
         self.agent, self.mic, self.wake, self.stt, self.tts = agent, mic, wake, stt, tts
         self.identity = identity
+        self.status = status
         self.output = output
         self.first_timeout = first_timeout
         self.followup_seconds = followup_seconds
         self.idle_unload = idle_unload
         self._last_activity = time.monotonic()
+
+    def _set(self, **fields) -> None:
+        if self.status is not None:
+            try:
+                self.status.update(**fields)
+            except Exception:
+                pass
 
     def run(self, max_wakes: int | None = None) -> None:
         wakes = 0
@@ -44,6 +52,7 @@ class VoiceLoop:
         return parse_yes_no(text)
 
     def _wait_for_wake(self) -> bool:
+        self._set(state="listening")
         for frame in self.mic.frames():
             if self.wake.heard(frame):
                 self._last_activity = time.monotonic()
@@ -150,7 +159,9 @@ class VoiceLoop:
     
     def _say(self, text: str) -> bool:
         self.output(f"jarvis> {text}")
+        self._set(state="speaking")
         interrupted = self.tts.speak(text, interrupted=self._interrupt_check)
+        self._set(state="listening")
         self.mic.flush()
         self.wake.reset()
         return bool(interrupted)
@@ -160,7 +171,7 @@ class VoiceLoop:
         return frame is not None and self.wake.heard(frame, threshold=min(0.95, self.wake.threshold + 0.25))
 
 
-def run_voice(app, agent, restore_confirm, output=print, identity=None) -> None:
+def run_voice(app, agent, restore_confirm, output=print, identity=None, status=None) -> None:
     from voice.audio import MicStream
     from voice.speech_recognition import Transcriber
     from voice.speech_synthesis import Speaker
@@ -170,10 +181,12 @@ def run_voice(app, agent, restore_confirm, output=print, identity=None) -> None:
     wake = WakeWordDetector(settings.wake_threshold)
     stt = Transcriber(settings.stt_model)
     tts = Speaker(settings.project_root / "models" / "kokoro", settings.tts_voice)
-    loop = VoiceLoop(agent, MicStream(), wake, stt, tts, identity=identity, output=output)
+    loop = VoiceLoop(agent, MicStream(), wake, stt, tts, identity=identity, status=status, output=output)
     agent.engine.permissions.set_confirm(loop.confirm)
     if identity is not None:
         identity.console_trusted = False  # voice mode: every speaker must be verified
+    if status is not None:
+        status.update(voice=True)
     try:
         output("Loading the wake-word model...")
         wake.load()
@@ -186,3 +199,5 @@ def run_voice(app, agent, restore_confirm, output=print, identity=None) -> None:
         agent.engine.permissions.set_confirm(restore_confirm)
         if identity is not None:
             identity.console_trusted = True
+        if status is not None:
+            status.update(voice=False, state="idle")

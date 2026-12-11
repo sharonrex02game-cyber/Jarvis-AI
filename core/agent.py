@@ -20,11 +20,20 @@ class AgentResult:
 
 
 class Agent:
-    def __init__(self, brain: Brain, engine: ExecutionEngine, max_steps: int = 8, memory=None) -> None:
+    def __init__(self, brain: Brain, engine: ExecutionEngine, max_steps: int = 8,
+                 memory=None, status=None) -> None:
         self.brain = brain
         self.engine = engine
         self.max_steps = max_steps
         self.memory = memory
+        self.status = status
+
+    def _set(self, **fields) -> None:
+        if self.status is not None:
+            try:
+                self.status.update(**fields)
+            except Exception:
+                pass
 
     def run(self, user_text: str) -> AgentResult:
         started = time.perf_counter()
@@ -32,8 +41,10 @@ class Agent:
         model = ""
         pending: list = []
         skipped: list[str] = []
+        self._set(state="thinking", task=" ".join(user_text.split())[:80], tool="")
 
         def finish(text: str, status: str) -> AgentResult:
+            self._set(state="idle", task="", tool="", camera=False, **({"model": model} if model else {}))
             if self.memory is not None:
                 try:
                     self.memory.log_task(user_text, trace, status)
@@ -63,7 +74,9 @@ class Agent:
                 steps += 1
                 while pending:
                     call = pending[0]
+                    self._set(state="acting", tool=call.name, camera=call.name == "describe_camera")
                     outcome = self.engine.execute(call)
+                    self._set(state="thinking", tool="", camera=False)
                     args = json.dumps(call.arguments)
                     status = "ok" if outcome.ok else f"FAILED: {outcome.error}"
                     trace.append(f"[tool] {call.name}({args}) -> {status}")
@@ -75,3 +88,6 @@ class Agent:
             for call in pending:
                 self.brain.context.add_tool_result(call.id, "Cancelled by the user.")
             return finish("", "stopped")
+        except BaseException:
+            self._set(state="idle", task="", tool="", camera=False)
+            raise

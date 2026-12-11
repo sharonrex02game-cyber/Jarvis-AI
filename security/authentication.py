@@ -28,6 +28,7 @@ class Identity:
         self.session_seconds = session_minutes * 60
         self._clock, self._audit = clock, audit
         self.console_trusted = True
+        self.status = None
         self.pin_prompt = lambda: getpass.getpass("PIN: ")
         self._method, self._verified_at, self._pin_at = "", 0.0, -1e12
 
@@ -48,9 +49,13 @@ class Identity:
         self._method, self._verified_at = method, self._clock()
         if method == "pin":
             self._pin_at = self._clock()
+        if self.status is not None:
+            self.status.update(session=method, session_expires=time.time() + self.session_seconds)
 
     def lock(self) -> None:
         self._method = ""
+        if self.status is not None:
+            self.status.update(session="", session_expires=0)
 
     def has_recent_pin(self, seconds: float = 300) -> bool:
         return self._clock() - self._pin_at < seconds
