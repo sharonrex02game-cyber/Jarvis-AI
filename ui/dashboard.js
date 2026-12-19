@@ -20,7 +20,7 @@ function bar(id, pct, text) {
   el.classList.toggle('hot', pct > 85);
 }
 function setOrb(state, label) {
-  $('orb').dataset.state = state;
+  JarvisOrb.setState(state);
   $('state-label').textContent = label;
 }
 function minutes(seconds) {

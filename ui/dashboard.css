@@ -1,6 +1,6 @@
-:root{color-scheme:dark;--bg:#060a12;--panel:rgba(255,255,255,.035);--line:#143049;--text:#d6e4f0;--muted:#6f8499;--accent:#35e0ff;--bad:#f87171;--ok:#34d399}
+:root{color-scheme:dark;--bg:#080604;--panel:rgba(255,190,80,.04);--line:#3a2a12;--text:#f1e6d4;--muted:#9a8566;--accent:#ffb02e;--bad:#f87171;--ok:#34d399}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#0c1a2c 0%,var(--bg) 70%);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#1d1409 0%,var(--bg) 70%);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
 header{display:flex;justify-content:space-between;align-items:baseline;padding:18px 28px}
 h1{margin:0;font-size:18px;letter-spacing:.35em;font-weight:500;color:var(--accent)}
 #updated,.muted{color:var(--muted);font-size:12px}
@@ -9,33 +9,18 @@ main{display:grid;grid-template-columns:1fr minmax(280px,1.1fr) 1fr;gap:20px;pad
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 h2{margin:0 0 10px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600}
 ul{list-style:none;margin:0;padding:0}
-li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.05)}
 li:last-child{border:0}
 li small{color:var(--muted);text-align:right;overflow-wrap:anywhere}
 li.ok span::before,li.bad span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
 li.ok span::before{background:var(--ok)}li.bad span::before{background:var(--bad)}
 .bar{position:relative;height:22px;margin:6px 0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.bar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#0b4f6c,var(--accent));opacity:.55;transition:width .6s}
+.bar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#6b3d06,var(--accent));opacity:.55;transition:width .6s}
 .bar.hot i{background:linear-gradient(90deg,#7a2020,var(--bad))}
 .bar .label{position:relative;z-index:1;padding:0 8px;line-height:20px;font-size:12px}
-.center{text-align:center;padding-top:10px}
-#orb{--c:#3a4656;position:relative;width:260px;height:260px;margin:0 auto 18px}
-#orb[data-state=idle]{--c:#3b82f6}#orb[data-state=listening]{--c:#35e0ff}#orb[data-state=thinking]{--c:#a78bfa}
-#orb[data-state=acting]{--c:#fbbf24}#orb[data-state=speaking]{--c:#34d399}
-.core{position:absolute;inset:60px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff 0,var(--c) 32%,#04070d 100%);box-shadow:0 0 70px var(--c);animation:breathe 4s ease-in-out infinite;transition:box-shadow .5s}
-.ring{position:absolute;inset:22px;border-radius:50%;border:2px solid transparent;border-top-color:var(--c);border-bottom-color:var(--c);opacity:.75;animation:spin 9s linear infinite}
-.r2{inset:0;opacity:.4;animation-direction:reverse;animation-duration:14s}
-#orb[data-state=listening] .core{animation-duration:1.6s}
-#orb[data-state=thinking] .ring{animation-duration:1.3s}
-#orb[data-state=acting] .ring{animation-duration:2.6s}
-#orb[data-state=speaking] .core{animation:talk .55s ease-in-out infinite}
-#orb[data-state=offline] .core{animation:none;opacity:.3;box-shadow:none}
-#orb[data-state=offline] .ring{animation:none;opacity:.2}
+.center{text-align:center;padding-top:6px}
+#orb{display:block;width:min(78vw,380px);height:auto;aspect-ratio:1/1;margin:0 auto 6px}
 #state-label{font-size:20px;letter-spacing:.3em;color:var(--accent)}
 #task{min-height:22px;margin-top:8px;color:var(--muted);overflow-wrap:anywhere}
 #permission{margin:14px auto 0;max-width:420px;padding:10px 14px;border:1px solid #b45309;border-radius:10px;background:rgba(251,191,36,.08);color:#fbbf24;overflow-wrap:anywhere}
-@keyframes breathe{50%{transform:scale(1.07)}}
-@keyframes talk{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 @media (max-width:900px){main{grid-template-columns:1fr}.center{order:-1}}

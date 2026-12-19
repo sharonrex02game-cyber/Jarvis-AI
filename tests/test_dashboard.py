@@ -4,7 +4,7 @@ import time
 import psutil
 
 from config.settings import load_settings
-from ui.server import build_state, host_allowed, read_agent_status, read_cooldowns, read_history
+from ui.server import STATIC, UI_DIR, build_state, host_allowed, read_agent_status, read_cooldowns, read_history
 from ui.status import StatusWriter
 
 
@@ -62,3 +62,8 @@ def test_state_has_everything_the_page_needs_and_no_secrets(tmp_path):
     assert state["agent"]["online"] is False and state["system"]["gpu"] == "Test GPU"
     assert state["ai"]["api_key"] is True and len(state["modules"]) >= 6
     assert "secret123" not in json.dumps(state)
+
+def test_every_page_asset_exists_on_disk():
+    for path, (name, _) in STATIC.items():
+        assert (UI_DIR / name).is_file(), f"{path} points at a missing file: {name}"
+    assert "/orb.js" in STATIC
