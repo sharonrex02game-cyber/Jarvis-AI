@@ -39,6 +39,8 @@ class Settings:
     wake_threshold: float = 0.5
     voice_threshold: float = 0.5
     session_minutes: float = 15.0
+    stt_engine: str = "moonshine"
+    voice_on_start: bool = True
 
     openrouter_api_key: str = field(default="", repr=False)
 
@@ -58,6 +60,11 @@ def _float(text: str, default: float, name: str, low: float, high: float) -> flo
         raise ConfigurationError(f"{name} must be between {low} and {high}.")
     return value
 
+def _engine(text: str) -> str:
+    value = text.strip().lower() or "moonshine"
+    if value not in ("moonshine", "whisper"):
+        raise ConfigurationError("JARVIS_STT_ENGINE must be moonshine or whisper.")
+    return value
 
 def load_settings(
     env_file: Path | str | None = None,
@@ -111,6 +118,7 @@ def load_settings(
         wake_threshold=_float(values.get("JARVIS_WAKE_THRESHOLD", ""), 0.5, "JARVIS_WAKE_THRESHOLD", 0.05, 0.99),
         voice_threshold=_float(values.get("JARVIS_VOICE_THRESHOLD", ""), 0.5, "JARVIS_VOICE_THRESHOLD", 0.1, 0.95),
         session_minutes=_float(values.get("JARVIS_SESSION_MINUTES", ""), 15.0, "JARVIS_SESSION_MINUTES", 1, 240),
-        
+        stt_engine=_engine(values.get("JARVIS_STT_ENGINE", "")),
+        voice_on_start=values.get("JARVIS_VOICE_ON_START", "true").strip().lower() not in ("0", "false", "no", "off"),
         openrouter_api_key=values.get("OPENROUTER_API_KEY", "").strip(),
     )

@@ -52,12 +52,16 @@ class MicStream:
             pass
 
     def frames(self):
-        """Yield audio frames until the stream is closed."""
+        """Yield audio frames until the stream is closed. Raises if the mic delivers nothing for 3 seconds."""
+        idle = 0.0
         while self._stream is not None:
             try:
                 yield self._queue.get(timeout=0.5)
+                idle = 0.0
             except queue.Empty:
-                continue
+                idle += 0.5
+                if idle >= 3.0:
+                    raise JarvisError("The microphone stopped delivering audio.")
 
     def poll(self):
         try:

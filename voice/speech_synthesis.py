@@ -1,6 +1,7 @@
 """Speech synthesis: Kokoro (British English), sentence by sentence, interruptible."""
 from __future__ import annotations
 
+import numpy as np
 import gc
 import time
 from pathlib import Path
@@ -75,4 +76,22 @@ class Speaker:
         if self._wait_until(end, interrupted):
             self.stop()
             return True
+        time.sleep(0.3)  # let the sound die away so the microphone does not hear its own voice
         return False
+
+    def beep(self) -> None:
+        """Two short rising tones that mean 'I am listening'."""
+        try:
+            import sounddevice as sd
+
+            rate = 24000
+            parts = []
+            for freq in (660, 990):
+                t = np.linspace(0, 0.11, int(rate * 0.11), endpoint=False)
+                parts.append(0.55 * np.sin(2 * np.pi * freq * t) * np.hanning(len(t)))
+            tone = np.concatenate(parts).astype(np.float32)
+            sd.play(tone, rate)
+            sd.wait()
+            time.sleep(0.3)
+        except Exception as exc:
+            print(f"[beep failed: {exc}]")

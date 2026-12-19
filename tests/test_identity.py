@@ -7,8 +7,7 @@ from security.authentication import Identity
 from security.permissions import PermissionManager
 from security.pin import PinStore
 from tests.test_voice import FakeMic, FakeSTT, FakeTTS, FakeWake, FakeAgent
-from voice.conversation import VoiceLoop
-
+from voice.conversation import CONFIRMATIONS, VoiceLoop
 
 class Clock:
     def __init__(self):
@@ -138,17 +137,15 @@ def test_permission_manager_uses_identity(tmp_path):
 
 
 class FakeAuth:
-    """Stands in for Identity inside the voice loop."""
+    """Stands in for Identity inside the voice loop (face first, then PIN)."""
 
-    def __init__(self, voice_ok=False, face_set=False, face_ok=False, pin_set=True, pin_ok=False):
-        self.voice_ok, self.face_set, self.face_ok, self.pin_set, self.pin_ok = voice_ok, face_set, face_ok, pin_set, pin_ok
+    def __init__(self, face_set=True, face_ok=False, pin_set=True, pin_ok=False):
+        self.face_set, self.face_ok, self.pin_set, self.pin_ok = face_set, face_ok, pin_set, pin_ok
         self.active = False
+        self.camera_opened = 0
 
     def session_active(self):
         return self.active
-
-    def voice_enrolled(self):
-        return True
 
     def face_enrolled(self):
         return self.face_set
@@ -156,48 +153,62 @@ class FakeAuth:
     def pin_is_set(self):
         return self.pin_set
 
-    def _result(self, ok):
-        self.active = self.active or ok
-        return ok, 0.9 if ok else 0.1
-
-    def verify_voice(self, audio):
-        return self._result(self.voice_ok)
-
     def verify_face(self):
-        return self._result(self.face_ok)
+        self.camera_opened += 1
+        self.active = self.active or self.face_ok
+        return self.face_ok, 0.9 if self.face_ok else 0.1
 
     def verify_pin_interactively(self):
         self.active = self.active or self.pin_ok
         return self.pin_ok
 
 
-def run_loop(identity, utterances):
-    agent, stt, tts = FakeAgent(), FakeSTT(utterances), FakeTTS()
+class BeepTTS(FakeTTS):
+    def __init__(self):
+        super().__init__()
+        self.beeps = 0
+
+    def beep(self):
+        self.beeps += 1
+
+
+def run_loop(identity, utterances, tts=None):
+    agent, stt, tts = FakeAgent(), FakeSTT(utterances), tts or FakeTTS()
     loop = VoiceLoop(agent, FakeMic(), FakeWake(), stt, tts, identity=identity, output=lambda line: None)
     loop.run(max_wakes=1)
     return agent, tts
 
 
-def test_loop_verified_by_voice():
-    agent, tts = run_loop(FakeAuth(voice_ok=True), ["open notepad", "that's all"])
-    assert agent.calls == ["open notepad"]
-    assert "Identity verified. At your service, sir." in tts.spoken
+def test_loop_verifies_by_face_without_asking():
+    identity = FakeAuth(face_ok=True)
+    agent, tts = run_loop(identity, ["open notepad", "that's all"])
+    assert identity.camera_opened == 1 and agent.calls == ["open notepad"]
+    assert "Please wait while I verify you." in tts.spoken and "Okay, verified." in tts.spoken
+    assert "Would you like to verify through the camera?" not in tts.spoken
 
 
-def test_loop_camera_fallback_after_a_failed_voice_check():
-    agent, tts = run_loop(FakeAuth(face_set=True, face_ok=True), ["open notepad", "yes", "that's all"])
-    assert "I couldn't verify your voice." in tts.spoken
-    assert "Would you like to verify through the camera?" in tts.spoken
-    assert agent.calls == ["open notepad"]
+def test_loop_falls_back_to_the_pin_when_the_face_fails():
+    agent, tts = run_loop(FakeAuth(face_ok=False, pin_ok=True), ["open notepad", "that's all"])
+    assert "I couldn't verify your face. Please write your PIN." in tts.spoken
+    assert "Okay, verified." in tts.spoken and agent.calls == ["open notepad"]
 
 
-def test_loop_refuses_an_unverified_speaker():
-    agent, tts = run_loop(FakeAuth(face_set=True), ["open notepad", "no"])
+def test_loop_refuses_when_the_face_and_the_pin_both_fail():
+    agent, tts = run_loop(FakeAuth(), ["open notepad"])
     assert agent.calls == []
     assert tts.spoken[-1] == "I can't continue without verifying your identity, sir."
 
 
-def test_loop_pin_fallback():
-    agent, tts = run_loop(FakeAuth(pin_ok=True), ["open notepad", "that's all"])
-    assert "Please enter your PIN on the keyboard." in tts.spoken
+def test_loop_asks_for_the_pin_when_no_face_is_enrolled():
+    identity = FakeAuth(face_set=False, pin_ok=True)
+    agent, tts = run_loop(identity, ["open notepad", "that's all"])
+    assert identity.camera_opened == 0 and "Please write your PIN." in tts.spoken
     assert agent.calls == ["open notepad"]
+
+
+def test_locked_loop_chimes_and_never_says_yes_sir():
+    tts = BeepTTS()
+    run_loop(FakeAuth(face_ok=True), ["open notepad", "that's all"], tts)
+    assert tts.beeps == 1
+    assert not any(line in CONFIRMATIONS for line in tts.spoken)
+    assert tts.spoken.index("Please wait while I verify you.") < tts.spoken.index("Okay, verified.")

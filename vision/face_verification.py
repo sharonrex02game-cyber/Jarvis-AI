@@ -58,7 +58,7 @@ class FaceVerifier:
         return np.stack(rows)
 
     def best_score(self, enrolled, seconds: float = 4.0) -> float:
-        """Needs two frames to agree: returns the second-best frame score."""
+        """Needs two frames to agree. Stops early once two frames match."""
         import cv2
 
         _, recognizer = self._load()
@@ -72,5 +72,7 @@ class FaceVerifier:
                 recognizer.match(probe, e.reshape(1, -1).astype(np.float32), cv2.FaceRecognizerSF_FR_COSINE)
                 for e in enrolled
             ))
+            if sum(1 for s in scores if s >= self.threshold) >= 2:
+                break
         scores.sort(reverse=True)
         return float(scores[1]) if len(scores) >= 2 else 0.0

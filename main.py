@@ -290,6 +290,9 @@ def main() -> int:
             agent = build_agent(app)
         except ConfigurationError as exc:
             print(f"AI agent disabled: {exc.message}")
+        if agent is not None and app.settings.voice_on_start:
+            print("Starting voice mode. Press Ctrl+C for the typed prompt (type /voice to come back).")
+            print(handle_command(app, "/voice", None, agent)[0])
         run_cli(app, agent=agent)
     finally:
         if agent is not None:
